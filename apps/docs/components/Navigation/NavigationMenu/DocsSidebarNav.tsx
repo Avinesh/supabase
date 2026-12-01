@@ -353,6 +353,7 @@ export const DocsSidebarNav = ({ children }: PropsWithChildren) => {
       {isPageTree ? null : (
         <div
           ref={levelChangeRef}
+          data-has-overview={overviewLink ? '' : undefined}
           className={cn(
             'docs-sidebar-level hidden lg:flex lg:flex-col',
             levelPaddingClassName,
@@ -365,6 +366,7 @@ export const DocsSidebarNav = ({ children }: PropsWithChildren) => {
       )}
       <div
         ref={isPageTree ? levelChangeRef : undefined}
+        data-has-overview={isPageTree && overviewLink ? '' : undefined}
         className={cn(
           'docs-sidebar-level',
           levelPaddingClassName,

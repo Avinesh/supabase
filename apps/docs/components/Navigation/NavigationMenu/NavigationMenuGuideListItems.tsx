@@ -285,7 +285,7 @@ const Content = (props) => {
                   <span className="font-mono text-xs uppercase text-foreground font-medium tracking-wider layout-v2:hidden">
                     {entry.name}
                   </span>
-                  <SidebarGroupLabel className="hidden layout-v2:flex pt-6 pb-1.5 group-first/entry:pt-2">
+                  <SidebarGroupLabel className="hidden layout-v2:flex pt-6 pb-1.5 group-first/entry:pt-2 lg:in-data-has-overview:group-first/entry:pt-6">
                     {entry.shortName ?? entry.name}
                   </SidebarGroupLabel>
                   <ul className="flex flex-col gap-2.5 layout-v2:gap-0">
