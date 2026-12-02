@@ -11,7 +11,9 @@ import type { JitUserRule, SheetMode } from './JitDbAccess.types'
 import {
   getAssignableJitRoleOptions,
   getJitMemberOptions,
+  getAdminUnavailableNote,
   getMemberCardView,
+  getMemberUnavailableMessage,
   mapJitMembersToUserRules,
 } from './JitDbAccess.utils'
 import { JitDbAccessApps } from './JitDbAccessApps'
@@ -165,12 +167,9 @@ export const JitDbAccessConfiguration = () => {
   const unavailableReason = isJitDbAccessUnavailable
     ? jitDbAccessConfiguration.unavailableReason
     : undefined
-  const canAdminResolveUnavailable =
-    unavailableReason === 'postgres_upgrade_required' ||
-    unavailableReason === 'ssl_enforcement_required'
-  const memberUnavailableMessage = canAdminResolveUnavailable
-    ? 'Token access is unavailable. Contact your project’s owner or administrator to turn it on.'
-    : 'Token access is unavailable.'
+  const memberUnavailableMessage = getMemberUnavailableMessage(unavailableReason)
+  const { title: unavailableTitle, description: unavailableDescription } =
+    getAdminUnavailableNote(unavailableReason)
 
   const roleOptions = useMemo(() => getAssignableJitRoleOptions(databaseRoles), [databaseRoles])
 
@@ -323,20 +322,6 @@ export const JitDbAccessConfiguration = () => {
     isSuccessConfiguration &&
     jitDbAccessConfiguration?.state !== 'unavailable' &&
     !jitDbAccessConfiguration.appliedSuccessfully
-
-  const unavailableTitle =
-    unavailableReason === 'postgres_upgrade_required'
-      ? 'Postgres upgrade required'
-      : unavailableReason === 'ssl_enforcement_required'
-        ? 'SSL enforcement required'
-        : 'Database token access unavailable'
-  let unavailableDescription =
-    'This feature is currently unavailable for this project. Contact support if you need help enabling it.'
-  if (unavailableReason === 'postgres_upgrade_required') {
-    unavailableDescription = 'Upgrade to Postgres 17 or later to use token access.'
-  } else if (unavailableReason === 'ssl_enforcement_required') {
-    unavailableDescription = 'Turn on SSL enforcement before you turn on token access.'
-  }
 
   useEffect(() => {
     if (!isLoadingConfiguration && jitDbAccessConfiguration) {

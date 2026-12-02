@@ -512,7 +512,7 @@ describe('Member access status', () => {
 
     expect(
       await screen.findByText(
-        'Token access is unavailable. Contact your project’s owner or administrator to turn it on.'
+        'Token access requires Postgres 17 or later. Contact your project’s owner or administrator to upgrade.'
       )
     ).toBeInTheDocument()
     expect(screen.getByText('Token access')).toBeInTheDocument()
@@ -528,7 +528,9 @@ describe('Member access status', () => {
     mockConfiguration({ state: 'unavailable', unavailableReason: 'platform_unsupported' })
     renderAsMember()
 
-    expect(await screen.findByText('Token access is unavailable.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Token access isn’t supported for this project.')
+    ).toBeInTheDocument()
   })
 
   test('shows the status when the configuration request fails for a member', async () => {

@@ -28,6 +28,54 @@ export type JitMemberCardView = 'none' | 'loading' | 'status' | 'off' | 'unavail
  *   because the member status request works without it.
  * - `off` / `unavailable`: show a note, because an admin cannot grant access in these states.
  */
+const CONTACT_ADMIN = 'Contact your project’s owner or administrator'
+const UNABLE_TO_CHECK = 'Unable to check token access for this project. Try again later.'
+
+/** Plain text for a member when token access is unavailable, by reason. */
+export function getMemberUnavailableMessage(reason?: string): string {
+  switch (reason) {
+    case 'ssl_enforcement_required':
+      return `Token access is unavailable because SSL enforcement is off. ${CONTACT_ADMIN} to turn it on.`
+    case 'postgres_upgrade_required':
+      return `Token access requires Postgres 17 or later. ${CONTACT_ADMIN} to upgrade.`
+    case 'platform_unsupported':
+      return 'Token access isn’t supported for this project.'
+    case 'temporarily_unavailable':
+      return UNABLE_TO_CHECK
+    default:
+      return 'Token access is unavailable.'
+  }
+}
+
+/** Title and description of the admin note when token access is unavailable, by reason. */
+export function getAdminUnavailableNote(reason?: string): { title: string; description: string } {
+  switch (reason) {
+    case 'ssl_enforcement_required':
+      return {
+        title: 'SSL enforcement required',
+        description: 'Turn on SSL enforcement before you turn on token access.',
+      }
+    case 'postgres_upgrade_required':
+      return {
+        title: 'Postgres upgrade required',
+        description: 'Upgrade to Postgres 17 or later to use token access.',
+      }
+    case 'platform_unsupported':
+      return {
+        title: 'Token access not supported',
+        description: 'This project doesn’t support token access. Contact support if you need help.',
+      }
+    case 'temporarily_unavailable':
+      return { title: 'Token access temporarily unavailable', description: UNABLE_TO_CHECK }
+    default:
+      return {
+        title: 'Database token access unavailable',
+        description:
+          'This feature is currently unavailable for this project. Contact support if you need help enabling it.',
+      }
+  }
+}
+
 export function getMemberCardView({
   isBranch,
   isLoadingPermissions,

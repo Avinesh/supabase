@@ -8,12 +8,50 @@ import {
   getAssignableJitRoleOptions,
   getInvalidIpRangeRows,
   getJitMemberOptions,
+  getAdminUnavailableNote,
   getMemberCardView,
+  getMemberUnavailableMessage,
   getRelativeDatetimeByMode,
   serializeDraftRolesForGrantMutation,
 } from './JitDbAccess.utils'
 import type { PgRole } from '@/data/database-roles/database-roles-query'
 import type { OrganizationMembersData } from '@/data/organizations/organization-members-query'
+
+describe('getMemberUnavailableMessage', () => {
+  it.each([
+    [
+      'ssl_enforcement_required',
+      'Token access is unavailable because SSL enforcement is off. Contact your project’s owner or administrator to turn it on.',
+    ],
+    [
+      'postgres_upgrade_required',
+      'Token access requires Postgres 17 or later. Contact your project’s owner or administrator to upgrade.',
+    ],
+    ['platform_unsupported', 'Token access isn’t supported for this project.'],
+    ['temporarily_unavailable', 'Unable to check token access for this project. Try again later.'],
+    [undefined, 'Token access is unavailable.'],
+  ])('describes %s', (reason, expected) => {
+    expect(getMemberUnavailableMessage(reason)).toBe(expected)
+  })
+})
+
+describe('getAdminUnavailableNote', () => {
+  it.each([
+    ['ssl_enforcement_required', 'SSL enforcement required'],
+    ['postgres_upgrade_required', 'Postgres upgrade required'],
+    ['platform_unsupported', 'Token access not supported'],
+    ['temporarily_unavailable', 'Token access temporarily unavailable'],
+    [undefined, 'Database token access unavailable'],
+  ])('titles %s', (reason, expected) => {
+    expect(getAdminUnavailableNote(reason).title).toBe(expected)
+  })
+
+  it('tells admins to try again when the check fails', () => {
+    expect(getAdminUnavailableNote('temporarily_unavailable').description).toBe(
+      'Unable to check token access for this project. Try again later.'
+    )
+  })
+})
 
 describe('getMemberCardView', () => {
   const settledMember = {
