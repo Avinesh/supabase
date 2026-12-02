@@ -165,6 +165,9 @@ export const JitDbAccessConfiguration = () => {
   const unavailableReason = isJitDbAccessUnavailable
     ? jitDbAccessConfiguration.unavailableReason
     : undefined
+  const canAdminResolveUnavailable =
+    unavailableReason === 'postgres_upgrade_required' ||
+    unavailableReason === 'ssl_enforcement_required'
 
   const roleOptions = useMemo(() => getAssignableJitRoleOptions(databaseRoles), [databaseRoles])
 
@@ -402,6 +405,11 @@ export const JitDbAccessConfiguration = () => {
               showIcon={false}
               className="rounded-none border-none"
               title="Token access is unavailable"
+              description={
+                canAdminResolveUnavailable
+                  ? 'Contact your project’s owner or administrator to turn it on.'
+                  : undefined
+              }
             />
           )}
           {showTokenAccessSwitch && showToggleFailedWarning && (
