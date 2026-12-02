@@ -510,15 +510,16 @@ describe('Member access status', () => {
     mockConfiguration({ state: 'unavailable', unavailableReason: 'postgres_upgrade_required' })
     renderAsMember()
 
-    expect(await screen.findByText('Token access is unavailable')).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        'Token access is unavailable. Contact your project’s owner or administrator to turn it on.'
+      )
+    ).toBeInTheDocument()
     expect(screen.getByText('Token access')).toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     expect(screen.queryByText('Postgres upgrade required')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Upgrade Postgres' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Enable SSL enforcement' })).not.toBeInTheDocument()
-    expect(
-      screen.getByText('Contact your project’s owner or administrator to turn it on.')
-    ).toBeInTheDocument()
   })
 
   test('does not tell a member to contact an admin when an admin cannot fix it', async () => {
@@ -527,10 +528,7 @@ describe('Member access status', () => {
     mockConfiguration({ state: 'unavailable', unavailableReason: 'platform_unsupported' })
     renderAsMember()
 
-    expect(await screen.findByText('Token access is unavailable')).toBeInTheDocument()
-    expect(
-      screen.queryByText('Contact your project’s owner or administrator to turn it on.')
-    ).not.toBeInTheDocument()
+    expect(await screen.findByText('Token access is unavailable.')).toBeInTheDocument()
   })
 
   test('shows the status when the configuration request fails for a member', async () => {
