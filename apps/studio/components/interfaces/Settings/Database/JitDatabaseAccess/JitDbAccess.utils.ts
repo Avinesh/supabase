@@ -18,6 +18,40 @@ import type { JitDbAccessMembersData } from '@/data/jit-db-access/jit-db-access-
 import type { OrganizationMembersData } from '@/data/organizations/organization-members-query'
 import type { ProjectMembersData } from '@/data/projects/project-members-query'
 
+export type JitMemberCardView = 'none' | 'loading' | 'status' | 'off' | 'unavailable'
+
+/**
+ * Decides what the token access card shows below its title for the current user.
+ * - `none`: branch project or a user who can manage token access, so the admin view applies.
+ * - `loading`: permissions or the configuration are still loading, so show the title only.
+ * - `status`: token access is on. This also covers a failed or skipped configuration request,
+ *   because the member status request works without it.
+ * - `off` / `unavailable`: show a note, because an admin cannot grant access in these states.
+ */
+export function getMemberCardView({
+  isBranch,
+  isLoadingPermissions,
+  canUpdate,
+  isLoadingConfiguration,
+  isSuccessConfiguration,
+  state,
+}: {
+  isBranch: boolean
+  isLoadingPermissions: boolean
+  canUpdate: boolean
+  isLoadingConfiguration: boolean
+  isSuccessConfiguration: boolean
+  state: 'enabled' | 'disabled' | 'unavailable' | undefined
+}): JitMemberCardView {
+  if (isBranch) return 'none'
+  if (isLoadingPermissions) return 'loading'
+  if (canUpdate) return 'none'
+  if (isLoadingConfiguration) return 'loading'
+  if (isSuccessConfiguration && state === 'disabled') return 'off'
+  if (isSuccessConfiguration && state === 'unavailable') return 'unavailable'
+  return 'status'
+}
+
 export function getRelativeDatetimeByMode(mode: JitExpiryMode) {
   if (mode === '1h') return dayjs().add(1, 'hour').toISOString()
   if (mode === '1d') return dayjs().add(1, 'day').toISOString()

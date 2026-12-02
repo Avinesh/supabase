@@ -8,11 +8,62 @@ import {
   getAssignableJitRoleOptions,
   getInvalidIpRangeRows,
   getJitMemberOptions,
+  getMemberCardView,
   getRelativeDatetimeByMode,
   serializeDraftRolesForGrantMutation,
 } from './JitDbAccess.utils'
 import type { PgRole } from '@/data/database-roles/database-roles-query'
 import type { OrganizationMembersData } from '@/data/organizations/organization-members-query'
+
+describe('getMemberCardView', () => {
+  const settledMember = {
+    isBranch: false,
+    isLoadingPermissions: false,
+    canUpdate: false,
+    isLoadingConfiguration: false,
+    isSuccessConfiguration: true,
+    state: 'enabled' as const,
+  }
+
+  it.each([
+    ['admin', { ...settledMember, canUpdate: true, state: 'disabled' as const }, 'none'],
+    ['branch project', { ...settledMember, isBranch: true, state: 'disabled' as const }, 'none'],
+    [
+      'permissions loading',
+      {
+        ...settledMember,
+        isLoadingPermissions: true,
+        isSuccessConfiguration: false,
+        state: undefined,
+      },
+      'loading',
+    ],
+    [
+      'configuration loading',
+      {
+        ...settledMember,
+        isLoadingConfiguration: true,
+        isSuccessConfiguration: false,
+        state: undefined,
+      },
+      'loading',
+    ],
+    ['token access enabled', settledMember, 'status'],
+    ['token access disabled', { ...settledMember, state: 'disabled' as const }, 'off'],
+    [
+      'token access unavailable',
+      { ...settledMember, state: 'unavailable' as const },
+      'unavailable',
+    ],
+    [
+      'configuration request failed or skipped without project settings access',
+      { ...settledMember, isSuccessConfiguration: false, state: undefined },
+      'status',
+    ],
+  ])('%s', (_, input, expected) => {
+    expect(getMemberCardView(input)).toBe(expected)
+  })
+})
 
 describe('jitDbAccess.utils', () => {
   it('returns empty expiry string for never/custom-only fallback modes', () => {

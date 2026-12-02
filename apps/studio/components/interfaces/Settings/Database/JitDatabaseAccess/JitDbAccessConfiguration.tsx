@@ -4,17 +4,19 @@ import { Loader2Icon } from 'lucide-react'
 import { parseAsBoolean, parseAsString, useQueryState } from 'nuqs'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Button, Card, CardContent, Switch } from 'ui'
+import { Button, Card, CardContent, Switch, Tooltip, TooltipContent, TooltipTrigger } from 'ui'
 import { Admonition } from 'ui-patterns/Admonition'
 
 import type { JitUserRule, SheetMode } from './JitDbAccess.types'
 import {
   getAssignableJitRoleOptions,
   getJitMemberOptions,
+  getMemberCardView,
   mapJitMembersToUserRules,
 } from './JitDbAccess.utils'
 import { JitDbAccessApps } from './JitDbAccessApps'
 import { JitDbAccessDeleteDialog } from './JitDbAccessDeleteDialog'
+import { JitDbAccessInfo } from './JitDbAccessInfo'
 import { JitDbAccessRuleSheet } from './JitDbAccessRuleSheet'
 import { JitDbAccessRulesTable } from './JitDbAccessRulesTable'
 import { JitDbAccessToggleDialog } from './JitDbAccessToggleDialog'
@@ -69,8 +71,13 @@ export const JitDbAccessConfiguration = () => {
     FGA_PERMISSIONS.PROJECT.DATABASE_SSL_CONFIG_WRITE
   )
 
-  const { can: canUpdateJitDbAccess } = useAsyncCheckPermissionsV2(
+  const { can: canUpdateJitDbAccess, isLoading: isLoadingPermissions } = useAsyncCheckPermissionsV2(
     FGA_PERMISSIONS.PROJECT.DATABASE_JIT_WRITE
+  )
+
+  // The configuration endpoint requires project settings access, not JIT write access
+  const { can: canReadProjectSettings } = useAsyncCheckPermissionsV2(
+    FGA_PERMISSIONS.PROJECT.ADMIN_READ
   )
 
   const {
@@ -79,7 +86,10 @@ export const JitDbAccessConfiguration = () => {
     isError: isErrorJitDbAccessConfiguration,
     isLoading: isLoadingConfiguration,
     isSuccess: isSuccessConfiguration,
-  } = useJitDbAccessQuery({ projectRef: ref }, { enabled: canUpdateJitDbAccess })
+  } = useJitDbAccessQuery(
+    { projectRef: ref },
+    { enabled: canUpdateJitDbAccess || canReadProjectSettings }
+  )
 
   const {
     data: jitMembers,
@@ -282,37 +292,45 @@ export const JitDbAccessConfiguration = () => {
     isUpdatingJitDbAccess ||
     isErrorJitMembers ||
     isCheckingApps ||
+    isJitDbAccessUnavailable ||
+    isErrorJitDbAccessConfiguration ||
     !canUpdateJitDbAccess
-  const showTokenAccessSwitch =
-    !parentProjectRef &&
-    !isErrorJitDbAccessConfiguration &&
-    !isJitDbAccessUnavailable &&
-    canUpdateJitDbAccess
+  const showTokenAccessSwitch = !parentProjectRef && canUpdateJitDbAccess
+
+  let switchTooltipMessage: string | undefined
+  if (isJitDbAccessUnavailable) {
+    switchTooltipMessage = 'Token access is unavailable for this project'
+  } else if (isErrorJitDbAccessConfiguration) {
+    switchTooltipMessage = 'Unable to load token access settings'
+  }
+  // Admins see their own status in the rules table; members get a view based on the feature state
+  const memberCardView = getMemberCardView({
+    isBranch: !!parentProjectRef,
+    isLoadingPermissions,
+    canUpdate: canUpdateJitDbAccess,
+    isLoadingConfiguration,
+    isSuccessConfiguration,
+    state: jitDbAccessConfiguration?.state,
+  })
 
   const showToggleFailedWarning =
     isSuccessConfiguration &&
     jitDbAccessConfiguration?.state !== 'unavailable' &&
     !jitDbAccessConfiguration.appliedSuccessfully
 
-  const projectReference = ref ? (
-    <>
-      This project <code>{ref}</code>
-    </>
-  ) : (
-    'This project'
-  )
   const unavailableTitle =
     unavailableReason === 'postgres_upgrade_required'
       ? 'Postgres upgrade required'
       : unavailableReason === 'ssl_enforcement_required'
         ? 'SSL enforcement required'
         : 'Database token access unavailable'
-  const unavailableDescription =
-    unavailableReason === 'postgres_upgrade_required'
-      ? 'must be upgraded to Postgres 17 or later before database token access can be enabled.'
-      : unavailableReason === 'ssl_enforcement_required'
-        ? 'must have SSL enforcement enabled before database token access can be enabled.'
-        : 'This feature is currently unavailable for this project. Contact support if you need help enabling it.'
+  let unavailableDescription =
+    'This feature is currently unavailable for this project. Contact support if you need help enabling it.'
+  if (unavailableReason === 'postgres_upgrade_required') {
+    unavailableDescription = 'Upgrade to Postgres 17 or later to use token access.'
+  } else if (unavailableReason === 'ssl_enforcement_required') {
+    unavailableDescription = 'Turn on SSL enforcement before you turn on token access.'
+  }
 
   useEffect(() => {
     if (!isLoadingConfiguration && jitDbAccessConfiguration) {
@@ -323,7 +341,7 @@ export const JitDbAccessConfiguration = () => {
   return (
     <>
       <div id="jit-db-access-configuration" className="space-y-4">
-        <Card>
+        <Card role="region" aria-labelledby="token-access-title">
           <CardContent className="flex items-center justify-between gap-2">
             <div className="space-y-0.5">
               <h3 id="token-access-title" className="text-sm text-foreground">
@@ -346,18 +364,46 @@ export const JitDbAccessConfiguration = () => {
                     size={16}
                   />
                 )}
-                <Switch
-                  aria-labelledby="token-access-title"
-                  aria-describedby="token-access-description"
-                  aria-busy={isLoadingConfiguration || isRulesLoading || isCheckingApps}
-                  size="large"
-                  checked={enabled}
-                  onCheckedChange={handleJitToggleChange}
-                  disabled={switchDisabled}
-                />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    {/* A disabled switch can't take focus, so the wrapper keeps the tooltip reachable */}
+                    <div tabIndex={switchTooltipMessage ? 0 : undefined}>
+                      <Switch
+                        aria-labelledby="token-access-title"
+                        aria-describedby="token-access-description"
+                        aria-busy={isLoadingConfiguration || isRulesLoading || isCheckingApps}
+                        size="large"
+                        checked={enabled}
+                        onCheckedChange={handleJitToggleChange}
+                        disabled={switchDisabled}
+                      />
+                    </div>
+                  </TooltipTrigger>
+                  {switchTooltipMessage && (
+                    <TooltipContent side="bottom">{switchTooltipMessage}</TooltipContent>
+                  )}
+                </Tooltip>
               </div>
             )}
           </CardContent>
+          {memberCardView === 'status' && <JitDbAccessInfo />}
+          {memberCardView === 'off' && (
+            <Admonition
+              type="default"
+              showIcon={false}
+              className="rounded-none border-none"
+              title="Token access is off"
+              description="Contact your project’s owner or administrator to turn it on."
+            />
+          )}
+          {memberCardView === 'unavailable' && (
+            <Admonition
+              type="default"
+              showIcon={false}
+              className="rounded-none border-none"
+              title="Token access is unavailable"
+            />
+          )}
           {showTokenAccessSwitch && showToggleFailedWarning && (
             <Admonition
               type="warning"
@@ -381,6 +427,65 @@ export const JitDbAccessConfiguration = () => {
               className="mb-0 rounded-none border-0"
             />
           )}
+          {!parentProjectRef && canUpdateJitDbAccess && isErrorJitDbAccessConfiguration && (
+            <AlertError
+              projectRef={ref}
+              subject="Failed to load database token access"
+              error={jitDbAccessConfigurationError as { message: string } | null}
+              showInstructions={false}
+              className="rounded-none border-x-0 border-t-0"
+            />
+          )}
+
+          {!parentProjectRef &&
+            canUpdateJitDbAccess &&
+            !isErrorJitDbAccessConfiguration &&
+            isJitDbAccessUnavailable && (
+              <Admonition
+                type="note"
+                layout="responsive"
+                className="mb-0 rounded-none border-0"
+                title={unavailableTitle}
+                description={unavailableDescription}
+                actions={
+                  unavailableReason === 'postgres_upgrade_required' && ref ? (
+                    <Button asChild>
+                      <DynamicLink href={getServiceVersionsPath(ref)}>Upgrade Postgres</DynamicLink>
+                    </Button>
+                  ) : unavailableReason === 'ssl_enforcement_required' && ref ? (
+                    <SSLEnforcementConfirmDialog
+                      isSubmitting={isEnablingSSLEnforcement}
+                      onConfirm={handleEnableSSLEnforcement}
+                    >
+                      <ButtonTooltip
+                        disabled={!canUpdateSSLEnforcement}
+                        loading={isEnablingSSLEnforcement}
+                        tooltip={{
+                          content: {
+                            side: 'bottom',
+                            text: 'You need additional permissions to enable SSL enforcement',
+                          },
+                        }}
+                      >
+                        Enable SSL enforcement
+                      </ButtonTooltip>
+                    </SSLEnforcementConfirmDialog>
+                  ) : (
+                    <Button asChild>
+                      <SupportLink
+                        queryParams={{
+                          category: SupportCategories.PROBLEM,
+                          projectRef: ref,
+                          subject: unavailableTitle,
+                        }}
+                      >
+                        Contact support
+                      </SupportLink>
+                    </Button>
+                  )
+                }
+              />
+            )}
           {!parentProjectRef && !isJitDbAccessUnavailable && isErrorJitMembers && (
             <AlertError
               projectRef={ref}
@@ -390,27 +495,35 @@ export const JitDbAccessConfiguration = () => {
             />
           )}
 
-          {!parentProjectRef && enabled && !isJitDbAccessUnavailable && !isUpdatingJitDbAccess && (
-            <JitDbAccessRulesTable
-              users={users}
-              isLoading={isRulesLoading}
-              canUpdate={!!canUpdateJitDbAccess}
-              disableActions={disableRuleActions}
-              allProjectMembersHaveRules={availableMembersForAdd.length === 0}
-              onAddRule={openAddRuleSheet}
-              onEditRule={openEditRuleSheet}
-              onDeleteRule={openDeleteDialog}
-            />
-          )}
-          {IS_PLATFORM && !parentProjectRef && !isJitDbAccessUnavailable && enabled && (
-            <JitDbAccessApps
-              apps={apps}
-              organizationSlug={organization?.slug}
-              isPending={isCheckingApps && !isErrorApps}
-              canRead={canReadApps}
-              error={appsError}
-            />
-          )}
+          {!parentProjectRef &&
+            canUpdateJitDbAccess &&
+            enabled &&
+            !isJitDbAccessUnavailable &&
+            !isUpdatingJitDbAccess && (
+              <JitDbAccessRulesTable
+                users={users}
+                isLoading={isRulesLoading}
+                canUpdate={!!canUpdateJitDbAccess}
+                disableActions={disableRuleActions}
+                allProjectMembersHaveRules={availableMembersForAdd.length === 0}
+                onAddRule={openAddRuleSheet}
+                onEditRule={openEditRuleSheet}
+                onDeleteRule={openDeleteDialog}
+              />
+            )}
+          {IS_PLATFORM &&
+            !parentProjectRef &&
+            canUpdateJitDbAccess &&
+            !isJitDbAccessUnavailable &&
+            enabled && (
+              <JitDbAccessApps
+                apps={apps}
+                organizationSlug={organization?.slug}
+                isPending={isCheckingApps && !isErrorApps}
+                canRead={canReadApps}
+                error={appsError}
+              />
+            )}
         </Card>
 
         {parentProjectRef && (
@@ -426,70 +539,6 @@ export const JitDbAccessConfiguration = () => {
                 </InlineLink>{' '}
                 to manage member access rules.
               </>
-            }
-          />
-        )}
-
-        {!parentProjectRef && isErrorJitDbAccessConfiguration && (
-          <AlertError
-            projectRef={ref}
-            subject="Failed to load database token access"
-            error={jitDbAccessConfigurationError as { message: string } | null}
-            showInstructions={false}
-          />
-        )}
-
-        {!parentProjectRef && !isErrorJitDbAccessConfiguration && isJitDbAccessUnavailable && (
-          <Admonition
-            type="note"
-            layout="responsive"
-            title={unavailableTitle}
-            description={
-              unavailableReason === 'postgres_upgrade_required' ||
-              unavailableReason === 'ssl_enforcement_required' ? (
-                <>
-                  {projectReference} {unavailableDescription}
-                </>
-              ) : (
-                unavailableDescription
-              )
-            }
-            actions={
-              unavailableReason === 'postgres_upgrade_required' && ref ? (
-                <Button asChild>
-                  <DynamicLink href={getServiceVersionsPath(ref)}>Upgrade Postgres</DynamicLink>
-                </Button>
-              ) : unavailableReason === 'ssl_enforcement_required' && ref ? (
-                <SSLEnforcementConfirmDialog
-                  isSubmitting={isEnablingSSLEnforcement}
-                  onConfirm={handleEnableSSLEnforcement}
-                >
-                  <ButtonTooltip
-                    disabled={!canUpdateSSLEnforcement}
-                    loading={isEnablingSSLEnforcement}
-                    tooltip={{
-                      content: {
-                        side: 'bottom',
-                        text: 'You need additional permissions to enable SSL enforcement',
-                      },
-                    }}
-                  >
-                    Enable SSL enforcement
-                  </ButtonTooltip>
-                </SSLEnforcementConfirmDialog>
-              ) : (
-                <Button asChild>
-                  <SupportLink
-                    queryParams={{
-                      category: SupportCategories.PROBLEM,
-                      projectRef: ref,
-                      subject: unavailableTitle,
-                    }}
-                  >
-                    Contact support
-                  </SupportLink>
-                </Button>
-              )
             }
           />
         )}
